@@ -1,0 +1,138 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function role() { return signedIn() && exists(userPath(request.auth.uid)) ? get(userPath(request.auth.uid)).data.role : null; }
+    function isOperations() { return role() == 'OPERATIONS_ADMIN'; }
+    function isShipper() { return role() == 'SHIPPER'; }
+    function isFleet() { return role() == 'FLEET_OPERATOR'; }
+    function isDriver() { return role() == 'DRIVER'; }
+    function allowedSignupRole(value) { return value in ['SHIPPER', 'FLEET_OPERATOR', 'DRIVER']; }
+    function validProfileShape(data, uid) {
+      return data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.email == request.auth.token.email
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 120
+        && allowedSignupRole(data.role)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+    function shipmentKeys(data) {
+      return data.keys().hasOnly(['id', 'shipperId', 'status', 'pickup', 'delivery', 'package', 'pricing', 'timing', 'assignment', 'awbNumber', 'label', 'documents', 'createdAt', 'updatedAt', 'revision'])
+        && data.keys().hasAll(['id', 'shipperId', 'status', 'pickup', 'delivery', 'package', 'pricing', 'timing', 'assignment', 'awbNumber', 'label', 'documents', 'createdAt', 'updatedAt']);
+    }
+    function validShipment(data) {
+      return shipmentKeys(data)
+        && data.id is string
+        && data.shipperId is string
+        && data.status in ['draft', 'manifested', 'pickup_scheduled', 'pickup_confirmed', 'picked_up', 'in_transit', 'at_hub', 'out_for_delivery', 'delivered', 'cancelled', 'rto', 'exception']
+        && data.pickup is map && data.delivery is map && data.package is map && data.pricing is map && data.timing is map && data.assignment is map && data.label is map
+        && data.awbNumber is string && data.awbNumber.matches('LMS[0-9]{10}')
+        && data.documents is list;
+    }
+    function ownsShipment() { return resource.data.shipperId == request.auth.uid; }
+    function fleetAssigned() { return resource.data.assignment.fleetOperatorId == request.auth.uid; }
+    function driverAssigned() { return resource.data.assignment.driverId == request.auth.uid; }
+    function canReadShipment() { return isOperations() || (isShipper() && ownsShipment()) || (isFleet() && (fleetAssigned() || resource.data.status in ['manifested', 'pickup_scheduled'])) || (isDriver() && driverAssigned()); }
+    function shipmentPath(shipmentId) { return /databases/$(database)/documents/shipments/$(shipmentId); }
+    function canReadShipmentId(shipmentId) {
+      return isOperations()
+        || (isShipper() && get(shipmentPath(shipmentId)).data.shipperId == request.auth.uid)
+        || (isFleet() && (get(shipmentPath(shipmentId)).data.assignment.fleetOperatorId == request.auth.uid || get(shipmentPath(shipmentId)).data.status in ['manifested', 'pickup_scheduled']))
+        || (isDriver() && get(shipmentPath(shipmentId)).data.assignment.driverId == request.auth.uid);
+    }
+    function canManageShipmentTracking(shipmentId) {
+      return isOperations()
+        || (isFleet() && get(shipmentPath(shipmentId)).data.assignment.fleetOperatorId == request.auth.uid)
+        || (isDriver() && get(shipmentPath(shipmentId)).data.assignment.driverId == request.auth.uid);
+    }
+    function canNegotiateShipment(shipmentId) {
+      return isOperations()
+        || (isShipper() && get(shipmentPath(shipmentId)).data.shipperId == request.auth.uid)
+        || (isFleet() && (get(shipmentPath(shipmentId)).data.assignment.fleetOperatorId == request.auth.uid || get(shipmentPath(shipmentId)).data.status in ['manifested', 'pickup_scheduled']));
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && validProfileShape(request.resource.data, uid);
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 120
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /shipments/{shipmentId} {
+      allow get, list: if canReadShipment();
+      allow create: if isShipper() && request.resource.data.shipperId == request.auth.uid && request.resource.data.id == shipmentId && validShipment(request.resource.data);
+      allow update: if validShipment(request.resource.data) && (
+        isOperations()
+        || (isShipper() && ownsShipment() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pickup', 'delivery', 'package', 'pricing', 'timing', 'documents', 'updatedAt', 'status']))
+        || (isFleet() && (fleetAssigned() || resource.data.status in ['manifested', 'pickup_scheduled']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignment', 'pricing', 'timing', 'status', 'updatedAt', 'revision']))
+        || (isDriver() && driverAssigned() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if isOperations() || (isShipper() && ownsShipment() && resource.data.status in ['draft', 'manifested']);
+
+      match /tracking/{eventId} {
+        allow get, list: if canReadShipmentId(shipmentId);
+        allow create: if canManageShipmentTracking(shipmentId)
+          && request.resource.data.keys().hasAll(['timestamp', 'status', 'location', 'description', 'updatedBy', 'role'])
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.timestamp == request.time;
+        allow update, delete: if false;
+      }
+
+      match /appointments/{appointmentId} {
+        allow get, list: if canReadShipmentId(shipmentId);
+        allow create: if canNegotiateShipment(shipmentId)
+          && request.resource.data.shipmentId == shipmentId
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if canNegotiateShipment(shipmentId)
+          && request.resource.data.shipmentId == shipmentId;
+        allow delete: if false;
+      }
+
+      match /negotiations/{negotiationId} {
+        allow get, list: if canReadShipmentId(shipmentId);
+        allow create: if canNegotiateShipment(shipmentId)
+          && request.resource.data.initiatedBy == request.auth.uid
+          && request.resource.data.shipmentId == shipmentId
+          && request.resource.data.createdAt == request.time;
+        allow update: if canNegotiateShipment(shipmentId);
+        allow delete: if false;
+      }
+    }
+
+    match /vehicles/{vehicleId} {
+      allow get, list: if signedIn();
+      allow create: if isFleet() && request.resource.data.ownerId == request.auth.uid;
+      allow update, delete: if isOperations() || (isFleet() && resource.data.ownerId == request.auth.uid);
+    }
+
+    match /rates/{rateId} {
+      allow get, list: if signedIn();
+      allow create: if isFleet() && request.resource.data.fleetOperatorId == request.auth.uid;
+      allow update, delete: if isOperations() || (isFleet() && resource.data.fleetOperatorId == request.auth.uid);
+    }
+
+    match /notifications/{notificationId} {
+      allow get, list: if signedIn() && (resource.data.recipientId == request.auth.uid || isOperations());
+      allow create: if signedIn() && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && resource.data.recipientId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+
+    match /counters/awb {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.next == 1;
+      allow update: if signedIn() && request.resource.data.next == resource.data.next + 1;
+      allow delete: if false;
+    }
+  }
+}

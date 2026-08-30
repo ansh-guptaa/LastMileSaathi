@@ -1,0 +1,5 @@
+{
+  "version": 10,
+  "loads": [{"id":"load-pipes","shipper":"Bhilai Fabrications","commodity":"Steel fittings","cargoClass":"general","pickup":{"id":"bhilai","name":"Bhilai steel cluster","km":36,"lat":21.1938,"lng":81.3509},"delivery":{"id":"bhandara","name":"Bhandara industrial estate","km":194,"lat":21.1777,"lng":79.657},"weightT":2.4,"volumeM3":8,"pickupWindow":{"start":1786761000000,"end":1786768200000},"deliveryWindow":{"start":1786779000000,"end":1786789800000},"pickupServiceMin":20,"deliveryServiceMin":25,"referenceDedicatedPrice":14200,"status":"TELEPORTING","priority":6}],
+  "fleet": [{"id":"truck-01","registration":"CG 04 LM 2207","type":"closed-container","carrier":"Shivam Roadlines","weightCapacityT":9,"volumeCapacityM3":36,"maxDetourKm":32,"start":{"id":"raipur","name":"Raipur industrial area","km":0,"lat":21.2514,"lng":81.6296},"end":{"id":"nagpur","name":"Nagpur depot","km":294,"lat":21.1458,"lng":79.0882},"departAt":1786761000000,"finishBy":1786800600000,"baseRouteKm":294,"available":true}]
+}

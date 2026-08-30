@@ -1,0 +1,7 @@
+# Backhaul opportunity intelligence research
+
+This demo uses synthetic, seedable history rather than representing a live load-board feed. DAT documents market conditions as a demand/supply view that uses historical trends and outbound volume and can forecast future conditions; Uber Freight describes planning with historical shipment data and real-time market trends. Those patterns motivate a corridor/time-bucket demand estimate plus expected competing supply, not an opaque score.
+
+LastMileSaathi therefore evaluates historical-corridor and time-aware baselines on held-out synthetic periods. It exposes expected loads, capacity, competing vehicles, probability, confidence, and a costed departure recommendation. Forecast outputs remain provisional: only posted loads proceed into RouteIntent and the existing constraint-valid planner. Confidence is HIGH/MODERATE/LOW based on synthetic sample size and estimated probability; sparse lanes remain LOW rather than being presented as certain.
+
+Sources: [DAT Market Conditions](https://www.dat.com/load-boards/market-condition-index), [DAT rate and market analytics](https://www.dat.com/solutions/truck-freight-rates), [Uber Freight TMS planning](https://insights.uberfreight.com/hubfs/UF%20TMS%20eBook%201.pdf?hsLang=en), [OR-Tools time windows](https://developers.google.com/optimization/routing/vrptw), [backhaul profit formulation](https://arxiv.org/abs/2003.12918).

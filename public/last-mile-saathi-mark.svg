@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">LastMileSaathi delivery truck</title>
+  <circle cx="256" cy="256" r="248" fill="#2C3639"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M151 166h160c24 0 39 12 53 35l42 48c10 11 15 24 15 39v38h-41m-61 0h-88m-61 0h-19V166Z"/>
+    <path d="M310 198h29l40 52h-69v-52Z"/>
+    <path d="M75 214h43M63 256h55M75 298h43"/>
+    <circle cx="201" cy="326" r="39" fill="#2C3639"/>
+    <circle cx="350" cy="326" r="39" fill="#2C3639"/>
+  </g>
+</svg>

@@ -1,0 +1,13 @@
+import { Timestamp } from "firebase/firestore";
+import { localApi } from "../local/api";
+import { subscribeToLiveEvents } from "../local/liveEvents";
+import type { LiveTruckRun } from "./realtimeLogisticsTypes";
+
+type ApiRun = Omit<LiveTruckRun, "status" | "stops" | "currentGps" | "startedAt" | "completedAt"> & { readonly status: "active" | "completed" | "cancelled" | "planned"; readonly stops?: readonly (Omit<LiveTruckRun["stops"][number], "plannedEta" | "actualArrival"> & { readonly plannedEta: string; readonly actualArrival?: string })[]; readonly currentGps?: Omit<NonNullable<LiveTruckRun["currentGps"]>, "updatedAt"> & { readonly updatedAt: string }; readonly startedAt?: string; readonly completedAt?: string };
+const stamp = (value: string) => Timestamp.fromDate(new Date(value));
+const map = (item: ApiRun): LiveTruckRun => ({ ...item, status: item.status === "completed" ? "COMPLETED" : item.status === "cancelled" ? "CANCELLED" : item.status === "planned" ? "PLANNED" : "EN_ROUTE", stops: (item.stops ?? []).map((stop) => ({ ...stop, plannedEta: stamp(stop.plannedEta), actualArrival: stop.actualArrival ? stamp(stop.actualArrival) : undefined })), currentGps: item.currentGps ? { ...item.currentGps, updatedAt: stamp(item.currentGps.updatedAt) } : undefined, startedAt: item.startedAt ? stamp(item.startedAt) : undefined, completedAt: item.completedAt ? stamp(item.completedAt) : undefined });
+export const listLiveTruckRuns = async () => (await localApi<readonly ApiRun[]>("/runs")).map(map);
+export const updateRunGps = (runId: string, gps: { readonly lat: number; readonly lng: number; readonly speedKmh: number; readonly heading: number }) => localApi(`/runs/${runId}/gps`, { method: "PATCH", body: JSON.stringify(gps) });
+export const generateLiveRunPlan = (runId: string) => localApi<{ readonly runId: string; readonly route: { readonly totalDistanceKm: number }; readonly loadPlan: unknown }>(`/runs/${runId}/plan`, { method: "POST" });
+export const completeLiveTruckRun = (runId: string) => localApi(`/runs/${runId}/complete`, { method: "POST" });
+export function subscribeToLiveTruckRuns(onUpdate: (items: readonly LiveTruckRun[]) => void, onError: (error: Error) => void) { let active = true; const refresh = async () => { try { const items = await listLiveTruckRuns(); if (active) onUpdate(items); } catch (reason) { if (active) onError(reason instanceof Error ? reason : new Error("Unable to load truck runs.")); } }; void refresh(); const stop = subscribeToLiveEvents(["runs_changed", "shipments_changed", "vehicles_changed"], () => void refresh(), onError); return () => { active = false; stop(); }; }

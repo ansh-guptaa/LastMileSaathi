@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: last-mile-saathi-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lastmilesaathi
+      POSTGRES_USER: lastmilesaathi
+      POSTGRES_PASSWORD: local-development-only
+    ports:
+      - "5432:5432"
+    volumes:
+      - last-mile-saathi-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lastmilesaathi -d lastmilesaathi"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  last-mile-saathi-postgres:

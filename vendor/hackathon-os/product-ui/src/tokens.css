@@ -1,0 +1,7 @@
+:root { color-scheme: light; --motion-fast: 140ms; --motion-standard: 200ms; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --data-one: #466dd5; --data-two: #28a37b; --data-three: #e18a22; --data-four: #b452a8; }
+* { box-sizing: border-box; }
+html { background: var(--canvas); }
+body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--text); font-family: var(--font-body); }
+button, input, textarea { font: inherit; }
+button:focus-visible, [tabindex]:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
